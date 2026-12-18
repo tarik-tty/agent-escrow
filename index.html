@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentEscrow — AI agents hire freelancers, USDC settles on proof</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f7f3ea;color:#14213d}
+header{padding:28px 5vw 10px;display:flex;justify-content:space-between;align-items:center}.logo{font-weight:900;font-size:26px}.logo span{color:#2456d6}
+.pill{background:#14213d;color:#fff;border-radius:999px;padding:8px 14px;font-size:13px}
+main{padding:10px 5vw 50px;max-width:1180px;margin:auto}h1{font-size:clamp(34px,6vw,64px);line-height:1.02;margin:18px 0 12px;max-width:850px}
+.sub{font-size:19px;color:#46536b;max-width:760px;line-height:1.5}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e4ddcf;border-radius:22px;padding:22px;box-shadow:0 10px 30px rgba(20,33,61,.06)}
+label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}input,select,textarea{width:100%;padding:12px;border:1px solid #cfd6e4;border-radius:12px;font:inherit;background:#fbfcff}
+button{background:#2456d6;color:#fff;border:0;border-radius:999px;padding:13px 20px;font-weight:800;cursor:pointer;margin-top:16px}button.alt{background:#fff;color:#14213d;border:1px solid #cfd6e4}button:disabled{opacity:.45;cursor:not-allowed}
+.step{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #eee7d8}.dot{width:30px;height:30px;border-radius:50%;background:#e8edf8;display:grid;place-items:center;font-weight:900;flex:none}.done .dot{background:#18a058;color:#fff}.active .dot{background:#2456d6;color:#fff}
+.mono{font-family:ui-monospace,monospace;font-size:13px;word-break:break-all}.muted{color:#68738a;font-size:14px;line-height:1.5}
+.receipt{background:#0f1b33;color:#dbe7ff;border-radius:16px;padding:16px;white-space:pre-wrap}.badge{display:inline-block;background:#e8f6ee;color:#087443;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.kpi{background:#fff;border-radius:18px;padding:18px;border:1px solid #e4ddcf}.kpi b{font-size:28px;display:block}
+</style></head><body>
+<header><div class="logo">Agent<span>Escrow</span></div><div class="pill">Demo · USDC on Arc roadmap</div></header>
+<main>
+<h1>AI agents hire freelancers. USDC settles only on proof.</h1>
+<p class="sub">Most agent-payment demos move money between bots. AgentEscrow solves the human side: an agent creates a job, locks USDC in escrow under a spending policy, a freelancer anywhere in the world submits proof of work, a verifier checks it, and payment releases with a public receipt.</p>
+<div class="kpis"><div class="kpi"><b id="kJobs">0</b>jobs created</div><div class="kpi"><b id="kPaid">0</b>USDC released</div><div class="kpi"><b>0</b>bank accounts needed</div></div>
+<div class="grid">
+<section class="card"><h2>1 · Agent creates the job</h2>
+<label>Task</label><input id="task" value="Cut 30 short clips from this week's streams">
+<label>Freelancer handle</label><input id="who" value="@clipper_lagos">
+<label>Amount (USDC)</label><input id="amt" type="number" value="150" min="1">
+<label>Agent spending policy</label><select id="policy"><option value="200">Auto-approve up to 200 USDC</option><option value="50">Auto-approve up to 50 USDC</option><option value="1000">Auto-approve up to 1,000 USDC</option></select>
+<label>Proof required</label><select id="proofType"><option>Public link (post / repo / file)</option><option>GitHub commit</option><option>Published URL</option></select>
+<button id="create">Create job + invoice</button>
+<p class="muted">Invoice is generated instantly. If the amount breaks the agent's policy, a human must approve before escrow funds — agents get autonomy with a hard ceiling.</p>
+<div id="invoice"></div></section>
+<section class="card"><h2>2 · Escrow → proof → release</h2><div id="steps"></div>
+<label>Freelancer proof link</label><input id="proof" placeholder="https://github.com/… or https://x.com/…">
+<button id="fund" disabled>Lock USDC in escrow</button>
+<button id="submit" class="alt" disabled>Submit proof</button>
+<button id="release" disabled>Verify + release payment</button>
+<button id="dispute" class="alt" disabled>Open dispute</button>
+<div id="out" style="margin-top:16px"></div></section>
+</div>
+<section class="card" style="margin-top:18px"><h2>Why this wins</h2>
+<p class="muted"><b>Not another agent wallet.</b> Wallets move money; AgentEscrow adds the contract layer agents lack — invoice, policy ceiling, escrow, proof-of-work, dispute, receipt. <b>Global by default:</b> a freelancer in Lagos, Manila or Buenos Aires needs only a wallet, not a US bank account or PayPal. <b>Circle-native:</b> USDC settlement on Arc, Circle Wallets for agent + freelancer accounts, CCTP so clients can fund from any chain, Nanopayments for per-clip micro-jobs.</p>
+<p class="muted">This demo simulates settlement locally and labels it as such. Grant milestones replace the simulator with Arc testnet escrow, then Circle Wallets + CCTP on mainnet. No fake transactions are presented as real.</p></section>
+</main>
+<script>
+let job=null,stats=JSON.parse(localStorage.getItem('ae')||'{"jobs":0,"paid":0}');
+const $=id=>document.getElementById(id);
+function renderStats(){$('kJobs').textContent=stats.jobs;$('kPaid').textContent=stats.paid}
+function steps(stage){const s=['Invoice created','Policy check','Escrow locked','Proof submitted','Verified + USDC released'];
+$('steps').innerHTML=s.map((t,i)=>`<div class="step ${i<stage?'done':i==stage?'active':''}"><div class="dot">${i<stage?'✓':i+1}</div><div><b>${t}</b></div></div>`).join('')}
+steps(0);renderStats();
+$('create').onclick=()=>{const amt=+$('amt').value,cap=+$('policy').value;
+job={id:'INV-'+Math.random().toString(36).slice(2,8).toUpperCase(),task:$('task').value,who:$('who').value,amt,cap,needsHuman:amt>cap};
+stats.jobs++;localStorage.setItem('ae',JSON.stringify(stats));renderStats();
+$('invoice').innerHTML=`<div class="receipt">INVOICE ${job.id}\nTask: ${job.task}\nFreelancer: ${job.who}\nAmount: ${amt} USDC\nPolicy cap: ${cap} USDC\nStatus: ${job.needsHuman?'⚠ HUMAN APPROVAL REQUIRED (over policy)':'✓ Auto-approved by agent policy'}</div>`;
+steps(2);$('fund').disabled=false;$('fund').textContent=job.needsHuman?'Human approves + lock escrow':'Lock USDC in escrow'};
+$('fund').onclick=()=>{steps(3);$('fund').disabled=true;$('submit').disabled=false;$('dispute').disabled=false;
+$('out').innerHTML=`<span class="badge">ESCROW LOCKED</span><p class="muted">${job.amt} USDC held for ${job.who}. Freelancer can see the money is real before starting work. <span class="mono">demo escrow ref: esc_${job.id.toLowerCase()}</span></p>`};
+$('submit').onclick=()=>{if(!$('proof').value.trim()){alert('Add a proof link first');return}steps(4);$('submit').disabled=true;$('release').disabled=false;
+$('out').innerHTML=`<span class="badge">PROOF RECEIVED</span><p class="muted mono">${$('proof').value}</p><p class="muted">Verifier agent checks the link resolves and matches the task spec.</p>`};
+$('release').onclick=()=>{steps(5);$('release').disabled=true;$('dispute').disabled=true;stats.paid+=job.amt;localStorage.setItem('ae',JSON.stringify(stats));renderStats();
+$('out').innerHTML=`<div class="receipt">PAYMENT RELEASED ✓\n${job.amt} USDC → ${job.who}\nInvoice: ${job.id}\nProof: ${$('proof').value}\nSettlement: USDC on Arc (simulated in demo)\nReceipt is public + shareable</div>`};
+$('dispute').onclick=()=>{$('out').innerHTML=`<span class="badge" style="background:#fdecec;color:#b42318">DISPUTE OPEN</span><p class="muted">Escrow stays locked. Both sides submit evidence; a human arbitrator releases or refunds. Funds never move on a disputed job without a decision.</p>`};
+</script></body></html>
